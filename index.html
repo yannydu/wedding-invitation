@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Our Wedding Invitation</title>
+    <style>
+      /* --- 1. SETUP & BACKGROUND --- */
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: #f7ede2;
+        font-family: "Georgia", serif;
+        height: 100vh;
+        overflow: hidden;
+        perspective: 1500px;
+      }
+
+      .instruction {
+        position: absolute;
+        top: 15%;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #666;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        font-size: 14px;
+        transition: opacity 0.5s;
+        z-index: 50;
+        pointer-events: none;
+      }
+
+      /* --- 2. THE ENVELOPE PIECES --- */
+      .env-part {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 320px;
+        height: 220px;
+        cursor: pointer;
+        transition:
+          transform 1s ease-in,
+          opacity 1s ease-in;
+      }
+
+      .envelope-back {
+        background-color: #e09f9f;
+        border-radius: 8px;
+        transform: translate(-50%, -50%);
+        z-index: 1;
+        box-shadow: 0 15px 25px rgba(0, 0, 0, 0.2);
+      }
+
+      .envelope-front {
+        background-color: #f28482;
+        /* Deep V-neck pocket to reveal the date! */
+        clip-path: polygon(0 0, 50% 35%, 100% 0, 100% 100%, 0 100%);
+        border-radius: 0 0 8px 8px;
+        transform: translate(-50%, -50%);
+        z-index: 3;
+      }
+
+      .envelope-flap {
+        background-color: #e56b69;
+        clip-path: polygon(0 0, 100% 0, 50% 50%);
+        border-radius: 8px 8px 0 0;
+        transform-origin: top center;
+        transform: translate(-50%, -50%) rotateX(0deg);
+        z-index: 4;
+        /* Drops behind the paper exactly halfway through opening */
+        transition:
+          transform 0.6s ease-in-out,
+          opacity 1s,
+          z-index 0s 0.3s;
+      }
+
+      .envelope-flap.open {
+        transform: translate(-50%, -50%) rotateX(180deg);
+        z-index: 1;
+      }
+
+      /* Dropping the envelope off the screen */
+      .env-part.drop-away {
+        transform: translate(-50%, 150vh) !important;
+        opacity: 0;
+      }
+      .envelope-flap.open.drop-away {
+        transform: translate(-50%, 150vh) rotateX(180deg) !important;
+      }
+
+      /* --- 3. THE BULLETPROOF 3D FOLDING PAPER --- */
+      #folding-paper {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 300px;
+        height: 150px;
+        /* Starts exactly centered inside the envelope box */
+        transform: translate(-50%, -40px);
+        z-index: 2;
+        transform-style: preserve-3d;
+        /* Smooth, slow animations for pull-out and centering */
+        transition:
+          transform 1.5s ease-in-out,
+          opacity 0.2s;
+      }
+
+      /* Pulls up exactly high enough to clear the pocket but stay inside the envelope edges */
+      #folding-paper.pulled-out {
+        transform: translate(-50%, -180px);
+      }
+
+      /* Moves to center screen and jumps in front */
+      #folding-paper.center-screen {
+        transform: translate(-50%, -50%);
+        z-index: 5;
+      }
+
+      /* The individual origami flaps */
+      .panel {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        transform-style: preserve-3d;
+      }
+
+      .panel-face,
+      .panel-back {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        backface-visibility: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background: #ffffff;
+        box-sizing: border-box;
+        border: 1px solid #f0f0f0;
+      }
+
+      .panel-back {
+        transform: rotateX(180deg);
+        background: #fdfdfd;
+      }
+
+      /* Top flap (Faces you initially, folds UP) */
+      .top-panel {
+        transform-origin: top;
+        z-index: 3;
+        transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      /* Middle flap (Stationary core) */
+      .middle-panel {
+        z-index: 1;
+      }
+      /* Bottom flap (Hidden initially, folds DOWN) */
+      .bottom-panel {
+        transform-origin: bottom;
+        z-index: 2;
+        transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1) 0.2s; /* Unfolds a tiny bit after top */
+      }
+
+      /* The Unfolding Action */
+      #folding-paper.unfolded .top-panel {
+        transform: rotateX(180deg);
+      }
+      #folding-paper.unfolded .bottom-panel {
+        transform: rotateX(-180deg);
+      }
+
+      /* --- 4. THE FULL WEBPAGE REVEAL --- */
+      #webpage-container {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        /* Perfectly matches the 3 unfolded 150px panels */
+        width: 300px;
+        height: 450px;
+        transform: translate(-50%, -50%);
+        background-color: #ffffff;
+        z-index: 20;
+        opacity: 0;
+        pointer-events: none;
+        overflow: hidden;
+        border-radius: 4px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+
+        transition:
+          width 0.8s cubic-bezier(0.86, 0, 0.07, 1),
+          height 0.8s cubic-bezier(0.86, 0, 0.07, 1),
+          border-radius 0.8s,
+          box-shadow 0.8s,
+          opacity 0.2s;
+      }
+
+      #webpage-container.expanded {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      #webpage-container.show-content {
+        pointer-events: auto;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+
+      .full-content {
+        opacity: 0;
+        transition: opacity 0.8s ease;
+        padding: 60px 20px 100px 20px;
+        text-align: center;
+        width: 100vw;
+        box-sizing: border-box;
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+
+      #webpage-container.show-content .full-content {
+        opacity: 1;
+      }
+
+      /* Webpage Typography */
+      .full-content h1 {
+        font-size: 42px;
+        color: #f28482;
+        margin-bottom: 10px;
+      }
+      .full-content .date {
+        font-size: 20px;
+        font-weight: bold;
+        color: #333;
+      }
+      .full-content .location {
+        font-size: 18px;
+        color: #666;
+      }
+      .full-content h2 {
+        color: #333;
+        margin-top: 40px;
+        font-size: 28px;
+      }
+      .full-content p {
+        max-width: 600px;
+        margin: 10px auto;
+        line-height: 1.8;
+        color: #555;
+      }
+
+      .divider {
+        width: 50px;
+        height: 2px;
+        background-color: #e09f9f;
+        margin: 40px auto;
+      }
+
+      .rsvp-btn {
+        margin-top: 50px;
+        padding: 15px 40px;
+        background-color: #f28482;
+        color: white;
+        border: none;
+        border-radius: 30px;
+        font-size: 16px;
+        cursor: pointer;
+        font-family: "Georgia", serif;
+        transition: background 0.3s;
+      }
+      .rsvp-btn:hover {
+        background-color: #e56b69;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="instruction">Tap anywhere to open</div>
+
+    <!-- THE ENVELOPE -->
+    <div class="envelope-back env-part"></div>
+
+    <!-- THE FOLDING PAPER -->
+    <div id="folding-paper">
+      <!-- Top Flap (This is what you see sliding out of the envelope) -->
+      <div class="panel top-panel">
+        <!-- Front of card -->
+        <div class="panel-face" style="padding: 20px">
+          <h2
+            style="margin: 0; font-size: 26px; color: #333; font-weight: normal"
+          >
+            Alex & Sarah
+          </h2>
+          <div style="height: 12px"></div>
+          <p
+            style="margin: 0; font-size: 13px; color: #777; letter-spacing: 2px"
+          >
+            AUGUST 15, 2026
+          </p>
+        </div>
+        <!-- Back of flap (Inside top of card) -->
+        <div class="panel-back" style="border-bottom: none"></div>
+      </div>
+
+      <!-- Middle Core (Hidden until opened) -->
+      <div class="panel middle-panel">
+        <!-- Inside middle of card -->
+        <div class="panel-face" style="border-top: none; border-bottom: none">
+          <h2
+            style="
+              color: #e56b69;
+              font-weight: normal;
+              font-size: 24px;
+              letter-spacing: 1px;
+            "
+          >
+            You're Invited
+          </h2>
+        </div>
+        <div class="panel-back"></div>
+      </div>
+
+      <!-- Bottom Flap (Hidden behind top flap) -->
+      <div class="panel bottom-panel">
+        <div class="panel-face"></div>
+        <!-- Inside bottom of card -->
+        <div class="panel-back" style="border-top: none"></div>
+      </div>
+    </div>
+
+    <!-- THE ENVELOPE FRONT -->
+    <div class="envelope-front env-part"></div>
+    <div class="envelope-flap env-part" id="env-flap"></div>
+
+    <!-- THE ACTUAL WEBPAGE -->
+    <div id="webpage-container">
+      <div class="full-content">
+        <h1>Alex & Sarah are getting married!</h1>
+        <p class="date">Saturday, August 15, 2026</p>
+        <p class="location">Vancouver, BC</p>
+
+        <div class="divider"></div>
+
+        <h2>Our Story</h2>
+        <p>Can change this to something else</p>
+
+        <h2>Event Details</h2>
+        <p>
+          <strong>Ceremony:</strong> 4:00 PM at the Botanical Gardens.<br />
+          <strong>Reception:</strong> 6:00 PM at the Grand Hotel Ballroom.
+        </p>
+        <p>
+          Dinner, drinks, and awkward dancing to follow. We can't wait to
+          celebrate with all of our favorite people in the world.
+        </p>
+      </div>
+    </div>
+
+    <script>
+      let isOpened = false;
+
+      function openInvitation() {
+        if (isOpened) return;
+        isOpened = true;
+
+        const instruction = document.querySelector(".instruction");
+        const envFlap = document.getElementById("env-flap");
+        const foldingPaper = document.getElementById("folding-paper");
+        const webpageContainer = document.getElementById("webpage-container");
+        const envParts = document.querySelectorAll(".env-part");
+
+        // 1. Envelope flap opens instantly
+        instruction.style.opacity = "0";
+        envFlap.classList.add("open");
+
+        // 2. Wait 0.6s for flap to open, pull the card out slowly
+        setTimeout(() => {
+          foldingPaper.classList.add("pulled-out");
+        }, 600);
+
+        // 3. PAUSE #1: Wait 1.5s for pullout + 1.5s reading time = 3.6s
+        // Drop envelope away and move paper down to center screen
+        setTimeout(() => {
+          envParts.forEach((part) => part.classList.add("drop-away"));
+          foldingPaper.classList.add("center-screen");
+        }, 3600);
+
+        // 4. Wait 1.5s for centering to finish, then UNFOLD
+        setTimeout(() => {
+          foldingPaper.classList.add("unfolded");
+        }, 5100);
+
+        // 5. PAUSE #2: Wait 1.2s for unfolding + 1.5s reading time = 7.8s
+        // Magic switch! Swap paper out for webpage box
+        setTimeout(() => {
+          webpageContainer.style.opacity = "1";
+          foldingPaper.style.opacity = "0";
+        }, 6800);
+
+        // 6. Instantly expand webpage box to fill screen
+        setTimeout(() => {
+          webpageContainer.classList.add("expanded");
+        }, 7000);
+
+        // 7. Fade in the massive webpage content
+        setTimeout(() => {
+          webpageContainer.classList.add("show-content");
+        }, 7050);
+      }
+
+      document.body.addEventListener("click", openInvitation);
+    </script>
+  </body>
+</html>
